@@ -1,0 +1,40 @@
+# DD2360 HW4 – Thread Scheduling, CUDA Streams, NVIDIA Libraries and Unified Memory
+
+Each question has its own folder with the source code, the report section (`*.md`) and the figures used in the report.
+
+| Folder | Question | Main source | Report | Platform used |
+|---|---|---|---|---|
+| `Q1/` | Q1 Thread scheduling and execution efficiency | `warp_divergence.cu` (check only) | `Q1.md` | any CUDA GPU |
+| `Q2/` | Q2 CUDA Streams | TODO | `Q2.md` | TODO |
+| `Bonus/` | Bonus: cuSPARSE / cuBLAS and Unified Memory | `hw4-heat-template.cu` → TODO | `bonus.md` | TODO |
+
+Requirements: CUDA toolkit (`nvcc`). Pick `-arch` for your GPU: `sm_75` (T4), `sm_89` (L4), `sm_90` (H100 / school GPU).
+
+---
+
+## Q1 – Thread Scheduling and Execution Efficiency
+
+Q1 is answered analytically in `Q1/Q1.md`. The program below checks the warp and divergence counts.
+```bash
+cd Q1
+nvcc -O2 -arch=sm_75 warp_divergence.cu -o warp_divergence
+./warp_divergence          # the three cases of Q1.1 - Q1.3
+./warp_divergence X Y      # any other picture size
+```
+More details: `Q1/README.md`.
+
+## Q2 – CUDA Streams
+
+TODO
+
+## Bonus – NVIDIA libraries and Unified Memory
+
+TODO
+
+---
+
+## Submission zip
+```bash
+cd ..   # repository root
+zip -r HW4_GroupN.zip HW4 -x "HW4/**/*.zip"
+```
