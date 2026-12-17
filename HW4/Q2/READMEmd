@@ -23,17 +23,14 @@ The modified row-segmented multi-stream implementation (`matMul_streams_row.cu`)
 **Validation Method:**
 Because full CPU verification of matrix multiplication has $O(M^3)$ complexity and becomes prohibitively slow for large dimensions ($M \ge 4096$), a CPU-based sampled verification routine (`verifySampled`) was implemented. It randomly selects target coordinates $(r, c)$—**500 samples** for $M \le 1024$ and **100 samples** for $M > 1024$—and recomputes the dot product in `double` precision on the CPU. The GPU result is accepted if the absolute difference stays within the floating-point tolerance (`EPSILON = 1e-3f`, relaxed by $10\times$ for $M > 1024$ to account for accumulated rounding error).
 
-> **[INSERT SCREENSHOT HERE]**  
-> *Colab terminal output showing `verify=PASS` for `./matMul_row` across $M = 1024, 2048, 4096, 8192$. (Use the verification output screenshot `image_b4b0ff.png`.)*
-
+![](images/2_1.png)
 ---
 
 ## 2. Nsight Systems Timeline Analysis (Row-Segmented)
 
 The Nsight Systems timeline for `M = 4096, S_seg = 256, 4 streams` confirms that communication and computation overlap effectively across multiple CUDA streams.
 
-> **[INSERT SCREENSHOT HERE]**  
-> *Nsight Systems Timeline View of `row_4096_s256.nsys-rep` showing Stream 13–16 and the `[All Streams]` row. (Use `row_4096_s256` timeline screenshot.)*
+![](images/2_2.png)
 
 **Key Observations:**
 - **Stream 13 Overhead (`27.6%` vs. `24.1%–24.2%`):** Stream 13 (corresponding to `stream 0`) performs the single initial H2D transfer of the full matrix $B$ (visible as the thicker green block at the start of the timeline). Using `cudaEventRecord(b_ready)` and `cudaStreamWaitEvent`, the other three streams wait until $B$ is ready before launching their respective work.
@@ -46,8 +43,7 @@ The Nsight Systems timeline for `M = 4096, S_seg = 256, 4 streams` confirms that
 
 ## 3. Performance Evaluation & Segment Size Tuning (Row-Segmented)
 
-> **[INSERT IMAGE HERE]**  
-> *Bar chart `q3_bar_chart.png` comparing 1-stream baseline, 4-stream ($S_{\text{seg}} = 4$), and 4-stream (best $S_{\text{seg}}$) across $M = 1024$ to $16384$ (log scale).*
+![](images/2_3.png)
 
 | $M$ | 1-stream Baseline (ms) | 4-stream, $S_{\text{seg}}=4$ (ms) | Best 4-stream Setting | Speedup vs. Baseline |
 | :---: | :---: | :---: | :---: | :---: |
@@ -81,14 +77,10 @@ All tested dimensions passed the same CPU sampled verification (`verifySampled`)
 | 4096 | $256 \times 256$ | 4 | 300.068 | PASS |
 | 8192 | $256 \times 256$ | 4 | 2576.650 | PASS |
 
-> **[INSERT SCREENSHOT HERE]**  
-> *Colab terminal output showing `verify=PASS` for `./matMul_tile` across $M = 1024, 2048, 4096, 8192$. (Same screenshot `image_b4b0ff.png` as Section 1.)*
-
+![](images/2_1.png)
 ### 4.2 Nsight Systems Timeline Analysis
 
-> **[INSERT SCREENSHOT HERE]**  
-> *Nsight Systems Timeline View of `tile_4096_t256.nsys-rep` showing Streams 13–16 and `[All Streams]`. (Use `tile_4096_t256` timeline screenshot.)*
-
+![](images/2_4.png)
 **Key Observations:**
 - **Perfect Load Balance (`25.0%` per stream):** Unlike the row-segmented version where Stream 13 carried extra load for $B$, all four streams (Streams 13–16) show an exact **25.0%** distribution because the 256 tiles ($16 \times 16$) are evenly assigned round-robin with no global barrier event.
 - **Higher Memory Transfer Density:** The timeline shows a much denser pattern of green (H2D) and purple (D2H) blocks interleaved with short blue kernel blocks. This reflects the repeated transfers of $A$ and $B$ strips and the overhead of strided `cudaMemcpy2DAsync` calls.
@@ -96,8 +88,7 @@ All tested dimensions passed the same CPU sampled verification (`verifySampled`)
 
 ### 4.3 Performance Evaluation & Tile Size Selection
 
-> **[INSERT IMAGE HERE]**  
-> *Bar chart `q4_bar_chart.png` comparing 1-stream baseline, 4-stream ($T = 256$), and 4-stream (best Tile) across $M = 1024$ to $16384$ (log scale).*
+![](images/2_5.png)
 
 | $M$ | 1-stream Baseline (ms) | 4-stream, $T=256$ (ms) | Best 4-stream Setting | Speedup vs. Baseline |
 | :---: | :---: | :---: | :---: | :---: |
