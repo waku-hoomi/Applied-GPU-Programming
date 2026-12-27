@@ -62,7 +62,7 @@ void cublasCheck(cublasStatus_t status, const char *file, int line)
 
 static cublasComputeType_t cublas_compute_type;
 cublasHandle_t cublas_handle;
-cublasLtHandle_t cublaslt_handle;
+cublasLtHandle_t cublaslt_handle = NULL;
 size_t cublaslt_workspace_size = 32 * 1024 * 1024;
 void* cublaslt_workspace = NULL;
 
@@ -736,6 +736,16 @@ void matmul_forward(float* out,
     int m = OC;
     int n = B * T;
     int k = C;
+
+    if (cublaslt_handle == NULL) {
+        cublasCheck(cublasLtCreate(&cublaslt_handle));
+        if (const char* env_ws = getenv("LT_WORKSPACE_MB")) {
+            cublaslt_workspace_size = (size_t)atoi(env_ws) * 1024 * 1024;
+        }
+        if (cublaslt_workspace_size > 0 && cublaslt_workspace == NULL) {
+            cudaCheck(cudaMalloc(&cublaslt_workspace, cublaslt_workspace_size));
+        }
+    }
 
     cublasLtMatmulDesc_t operationDesc = NULL;
     cublasLtMatrixLayout_t Adesc = NULL, Bdesc = NULL, Cdesc = NULL;
