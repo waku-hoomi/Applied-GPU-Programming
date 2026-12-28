@@ -49,6 +49,9 @@ void cudaCheck(cudaError_t error, const char *file, int line) {
 };
 #define cudaCheck(err) (cudaCheck(err, __FILE__, __LINE__))
 
+// explicit or Unified Memory management, selected with the MEM_MODE environment variable
+#include "llmc/unified_memory.h"
+
 // cuBLAS error checking
 void cublasCheck(cublasStatus_t status, const char *file, int line)
 {
@@ -952,7 +955,7 @@ float* malloc_and_point_parameters(ParameterTensors* params, size_t* param_sizes
     // malloc all parameters all at once on the device
     float* params_memory;
     if (on_device) {
-        cudaCheck(cudaMalloc((void**)&params_memory, num_parameters * sizeof(float)));
+        params_memory = (float*)mem_alloc_gpu_buffer(num_parameters * sizeof(float));
     } else {
         params_memory = (float*)mallocCheck(num_parameters * sizeof(float));
     }
@@ -1055,8 +1058,8 @@ float* malloc_and_point(float** targets[], const size_t* act_sizes, int n) {
     for (size_t i = 0; i < n; i++) {
         num_activations += act_sizes[i];
     }
-    float* acts_memory;
-    cudaCheck(cudaMalloc((void**)&acts_memory, num_activations * sizeof(float)));
+    float* acts_memory = (float*)mem_alloc_gpu_buffer(num_activations * sizeof(float));
+    um_populate_on_gpu(acts_memory, num_activations * sizeof(float));
     float* acts_memory_iterator = acts_memory;
     for (size_t i = 0; i < n; i++) {
         *(targets[i]) = acts_memory_iterator;
@@ -1148,11 +1151,17 @@ void gpt2_build_from_checkpoint(GPT2 *model, const char* checkpoint_path) {
     // create memory for model parameters on the device
     model->params_memory = malloc_and_point_parameters(&model->params, model->param_sizes, 1);
 
-    // read in all the parameters from file and copy them to device
-    float* params_memory_cpu = (float*)mallocCheck(num_parameters * sizeof(float));
-    freadCheck(params_memory_cpu, sizeof(float), num_parameters, model_file);
-    cudaCheck(cudaMemcpy(model->params_memory, params_memory_cpu, num_parameters * sizeof(float), cudaMemcpyHostToDevice));
-    free(params_memory_cpu);
+    if (um_enabled()) {
+        // Unified Memory: read the file straight into the managed buffer, no staging copy
+        freadCheck(model->params_memory, sizeof(float), num_parameters, model_file);
+        um_populate_on_gpu(model->params_memory, num_parameters * sizeof(float));
+    } else {
+        // read in all the parameters from file and copy them to device
+        float* params_memory_cpu = (float*)mallocCheck(num_parameters * sizeof(float));
+        freadCheck(params_memory_cpu, sizeof(float), num_parameters, model_file);
+        cudaCheck(cudaMemcpy(model->params_memory, params_memory_cpu, num_parameters * sizeof(float), cudaMemcpyHostToDevice));
+        free(params_memory_cpu);
+    }
     fcloseCheck(model_file);
 
     // other inits
@@ -1208,9 +1217,10 @@ void gpt2_forward(GPT2 *model, int* inputs, int* targets, int B, int T) {
         model->acts_memory = malloc_and_point_activations(&model->acts, model->act_sizes);
         printf("allocated %zu MiB for activations\n", (num_activations * sizeof(float)) >> 20); // >> 20 is /(1024*1024)
         // also create memory for caching inputs and targets
-        cudaCheck(cudaMalloc((void**)&model->inputs, B * T * sizeof(int)));
-        cudaCheck(cudaMalloc((void**)&model->targets, B * T * sizeof(int)));
-        cudaCheck(cudaMallocHost((void**)&model->cpu_losses, B * T * sizeof(float)));
+        model->inputs = (int*)mem_alloc_input_buffer(B * T * sizeof(int));
+        model->targets = (int*)mem_alloc_input_buffer(B * T * sizeof(int));
+        // with Unified Memory the CPU reads acts.losses directly
+        if (!um_enabled()) { cudaCheck(cudaMallocHost((void**)&model->cpu_losses, B * T * sizeof(float))); }
     } else {
         // validate B,T is consistent with how we've allocated the memory before
         // in principle we could get more clever here in the future, for now this is safest
@@ -1221,9 +1231,9 @@ void gpt2_forward(GPT2 *model, int* inputs, int* targets, int B, int T) {
     }
 
     // copy inputs/targets to the model
-    cudaCheck(cudaMemcpy(model->inputs, inputs, B * T * sizeof(int), cudaMemcpyHostToDevice));
+    mem_write_input(model->inputs, inputs, B * T * sizeof(int));
     if (targets != NULL) {
-        cudaCheck(cudaMemcpy(model->targets, targets, B * T * sizeof(int), cudaMemcpyHostToDevice));
+        mem_write_input(model->targets, targets, B * T * sizeof(int));
     }
 
     // forward pass
@@ -1293,10 +1303,11 @@ void gpt2_forward(GPT2 *model, int* inputs, int* targets, int B, int T) {
         // we're passing dlosses = NULL, which will default them to 1.0f/(B*T), i.e. uniform loss
         fused_classifier3(acts.output, acts.losses, NULL, model->targets, B, T, V, Vp);
         // for convenience also evaluate the mean loss (TODO re-think this compute+sync point)
-        // move the (B,T) losses to CPU
-        cudaCheck(cudaMemcpy(model->cpu_losses, acts.losses, B * T * sizeof(float), cudaMemcpyDeviceToHost));
+        // make the (B,T) losses available to the CPU
+        const float* host_losses = mem_begin_host_read(acts.losses, model->cpu_losses, B * T * sizeof(float));
         float mean_loss = 0.0f;
-        for (int i=0; i<B*T; i++) { mean_loss += model->cpu_losses[i]; }
+        for (int i=0; i<B*T; i++) { mean_loss += host_losses[i]; }
+        mem_end_host_read(acts.losses, B * T * sizeof(float));
         mean_loss /= B*T;
         model->mean_loss = mean_loss;
 
@@ -1323,6 +1334,7 @@ void gpt2_backward(GPT2 *model) {
     if (model->grads_memory == NULL) {
         // allocate buffers for weight gradients
         model->grads_memory = malloc_and_point_parameters(&model->grads, model->param_sizes, 1);
+        um_populate_on_gpu(model->grads_memory, model->num_parameters * sizeof(float));
         printf("allocated %zu MiB for parameter gradients\n", (model->num_parameters * sizeof(float)) >> 20);
         // we're going to be clever for the activations backward pass. we don't need to exactly
         // mirror the forward pass acrtivations and we will save memory.
@@ -1440,8 +1452,10 @@ void gpt2_update(GPT2 *model, float learning_rate, float beta1, float beta2, flo
 
     // lazily allocate the memory for m_memory and v_memory
     if (model->m_memory == NULL) {
-        cudaCheck(cudaMalloc((void**)&model->m_memory, model->num_parameters * sizeof(float)));
-        cudaCheck(cudaMalloc((void**)&model->v_memory, model->num_parameters * sizeof(float)));
+        model->m_memory = (float*)mem_alloc_gpu_buffer(model->num_parameters * sizeof(float));
+        model->v_memory = (float*)mem_alloc_gpu_buffer(model->num_parameters * sizeof(float));
+        um_populate_on_gpu(model->m_memory, model->num_parameters * sizeof(float));
+        um_populate_on_gpu(model->v_memory, model->num_parameters * sizeof(float));
         cudaCheck(cudaMemset(model->m_memory, 0, model->num_parameters * sizeof(float)));
         cudaCheck(cudaMemset(model->v_memory, 0, model->num_parameters * sizeof(float)));
         printf("allocated %zu MiB for AdamW optimizer state m\n", (model->num_parameters * sizeof(float)) >> 20);
@@ -1467,7 +1481,7 @@ void gpt2_free(GPT2 *model) {
     cudaCheck(cudaFree(model->grads_acts_memory));
     cudaCheck(cudaFree(model->inputs));
     cudaCheck(cudaFree(model->targets));
-    cudaFreeHost(model->cpu_losses);
+    if (model->cpu_losses != NULL) { cudaCheck(cudaFreeHost(model->cpu_losses)); }
 }
 
 #ifndef TESTING
@@ -1618,6 +1632,7 @@ int main(int argc, char *argv[]) {
     cublasCheck(cublasSetMathMode(cublas_handle, cublas_math_mode));
     printf("| device                | %-50s |\n", deviceProp.name);
     printf("| TF32                  | %-50s |\n", enable_tf32 ? "enabled" : "disabled");
+    printf("| memory mode           | %-50s |\n", mem_mode_name());
     printf("+-----------------------+----------------------------------------------------+\n");
 
     // build the GPT-2 model from a checkpoint
@@ -1699,9 +1714,11 @@ int main(int argc, char *argv[]) {
                 // get the V-dimensional vector probs[0, t-1, :]
                 float* logits = model.acts.output + (t - 1) * model.config.padded_vocab_size;
                 // move probs back to CPU and sample (note we only move the first vocab_size logits, ignoring the padding)
-                cudaCheck(cudaMemcpy(cpu_logits, logits, model.config.vocab_size * sizeof(float), cudaMemcpyDeviceToHost));
+                size_t logits_bytes = model.config.vocab_size * sizeof(float);
+                const float* host_logits = mem_begin_host_read(logits, cpu_logits, logits_bytes);
                 float coin = random_f32(&rng_state);
-                int next_token = sample_softmax(cpu_logits, model.config.vocab_size, coin);
+                int next_token = sample_softmax(host_logits, model.config.vocab_size, coin);
+                mem_end_host_read(logits, logits_bytes);
                 gen_tokens[t] = next_token;
                 // print the generated token, either using the Tokenizer or a fallback
                 if (tokenizer.init_ok) {
