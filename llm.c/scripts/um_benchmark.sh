@@ -9,6 +9,7 @@
 #   MODES     default "explicit um um_advise um_prefetch"
 #   BATCHES   default "4"
 #   REPEATS   default 3 (bench only)
+#   WARMUP    unmeasured runs before the benchmark, default 5 (bench only)
 #   TIMEOUT   seconds per run, default 1800
 #   OUT       output directory, default um_results
 set -uo pipefail
@@ -17,6 +18,7 @@ ACTION="${1:-}"
 MODES="${MODES:-explicit um um_advise um_prefetch}"
 BATCHES="${BATCHES:-4}"
 REPEATS="${REPEATS:-3}"
+WARMUP="${WARMUP:-5}"
 TIMEOUT="${TIMEOUT:-1800}"
 OUT="${OUT:-um_results}"
 # T=1024. Validation and sampling are cut to the minimum: they are not part of the timed step.
@@ -53,6 +55,11 @@ run_test() {
 run_bench() {
     local csv="$OUT/bench.csv" repeat batch mode log code first rest
     [ -f "$csv" ] || echo "batch,mode,repeat,status,steps,first_step_ms,mean_ms_without_first,tokens_per_s" > "$csv"
+    # A cold T4 runs faster until it reaches its 70 W power cap, which favours whatever runs first.
+    for repeat in $(seq 1 "$WARMUP"); do
+        echo "warm-up $repeat/$WARMUP"
+        MEM_MODE=explicit timeout "$TIMEOUT" ./train_gpt2fp32cu -b 4 $TRAIN_ARGS > /dev/null 2>&1
+    done
     # modes are interleaved inside each repeat, so slow drift of the GPU clock hits all of them
     for batch in $BATCHES; do
         for repeat in $(seq 1 "$REPEATS"); do
@@ -101,5 +108,5 @@ case "$ACTION" in
     test)    record_environment; run_test ;;
     bench)   record_environment; run_bench ;;
     profile) record_environment; run_profile ;;
-    *)       sed -n '2,14p' "$0"; exit 1 ;;
+    *)       sed -n '2,15p' "$0"; exit 1 ;;
 esac

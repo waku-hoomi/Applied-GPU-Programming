@@ -1,0 +1,5 @@
+mode,cpu_page_faults,gpu_page_faults,htod_mb,htod_ops,htod_ms,dtoh_mb,dtoh_ops,dtoh_ms,memset_mb,memset_ops,memset_ms
+explicit,,,500.410,154,109.184,1.446,77,0.264,57397.589,3702,252.208
+um,1787,78231,288.522,8500,45.629,8.471,612,1.787,57397.589,3702,709.196
+um_advise,2118,23569,231.510,6703,38.154,5.177,232,0.826,57397.589,3702,374.046
+um_prefetch,,none recorded,501.862,468,47.067,1.450,77,0.262,57397.589,3702,253.670
