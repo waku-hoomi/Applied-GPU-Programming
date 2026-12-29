@@ -33,6 +33,7 @@ int main(int argc, char *argv[]) {
     cudaGetDeviceProperties(&deviceProp, deviceIdx);
     printf("[System]\n");
     printf("Device %d: %s\n", deviceIdx, deviceProp.name);
+    printf("memory mode: %s\n", mem_mode_name());
 
     // setup cuBLAS and cuBLASLt
     cublasCheck(cublasCreate(&cublas_handle));

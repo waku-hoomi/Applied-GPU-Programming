@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="290" viewBox="0 0 660 290">
+<rect width="660" height="290" fill="#ffffff"/>
+<rect x="52" y="9" width="11" height="11" rx="2" fill="#f47230"/>
+<text x="69.0" y="19.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#191919" text-anchor="start">First step</text>
+<rect x="142" y="9" width="11" height="11" rx="2" fill="#257de0"/>
+<text x="159.0" y="19.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#191919" text-anchor="start">Later steps (average)</text>
+<text x="652.0" y="19.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#666666" text-anchor="end">Step latency in ms, mean of 3 runs</text>
+<text x="198.0" y="46.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#191919" text-anchor="middle">Batch size 4</text>
+<line x1="52" x2="344" y1="246.0" y2="246.0" stroke="#e3e3e3"/>
+<text x="46.0" y="250.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">0</text>
+<line x1="52" x2="344" y1="193.4" y2="193.4" stroke="#e3e3e3"/>
+<text x="46.0" y="197.4" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">1,000</text>
+<line x1="52" x2="344" y1="140.9" y2="140.9" stroke="#e3e3e3"/>
+<text x="46.0" y="144.9" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">2,000</text>
+<line x1="52" x2="344" y1="88.3" y2="88.3" stroke="#e3e3e3"/>
+<text x="46.0" y="92.3" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">3,000</text>
+<path d="M65.5,246 V182.6 Q65.5,179.6 68.5,179.6 H84.5 Q87.5,179.6 87.5,182.6 V246 Z" fill="#f47230"/>
+<path d="M89.5,246 V182.6 Q89.5,179.6 92.5,179.6 H108.5 Q111.5,179.6 111.5,182.6 V246 Z" fill="#257de0"/>
+<text x="76.5" y="174.6" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#191919" text-anchor="middle">1,264</text>
+<text x="88.5" y="264.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#191919" text-anchor="middle">explicit</text>
+<path d="M138.5,246 V168.5 Q138.5,165.5 141.5,165.5 H157.5 Q160.5,165.5 160.5,168.5 V246 Z" fill="#f47230"/>
+<path d="M162.5,246 V182.6 Q162.5,179.6 165.5,179.6 H181.5 Q184.5,179.6 184.5,182.6 V246 Z" fill="#257de0"/>
+<text x="149.5" y="160.5" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#191919" text-anchor="middle">1,532</text>
+<text x="161.5" y="264.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#191919" text-anchor="middle">um</text>
+<path d="M211.5,246 V176.9 Q211.5,173.9 214.5,173.9 H230.5 Q233.5,173.9 233.5,176.9 V246 Z" fill="#f47230"/>
+<path d="M235.5,246 V182.6 Q235.5,179.6 238.5,179.6 H254.5 Q257.5,179.6 257.5,182.6 V246 Z" fill="#257de0"/>
+<text x="222.5" y="168.9" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#191919" text-anchor="middle">1,372</text>
+<text x="234.5" y="264.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#191919" text-anchor="middle">um_advise</text>
+<path d="M284.5,246 V182.2 Q284.5,179.2 287.5,179.2 H303.5 Q306.5,179.2 306.5,182.2 V246 Z" fill="#f47230"/>
+<path d="M308.5,246 V182.5 Q308.5,179.5 311.5,179.5 H327.5 Q330.5,179.5 330.5,182.5 V246 Z" fill="#257de0"/>
+<text x="295.5" y="174.2" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#191919" text-anchor="middle">1,271</text>
+<text x="307.5" y="264.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#191919" text-anchor="middle">um_prefetch</text>
+<text x="510.0" y="46.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#191919" text-anchor="middle">Batch size 8</text>
+<line x1="364" x2="656" y1="246.0" y2="246.0" stroke="#e3e3e3"/>
+<line x1="364" x2="656" y1="193.4" y2="193.4" stroke="#e3e3e3"/>
+<line x1="364" x2="656" y1="140.9" y2="140.9" stroke="#e3e3e3"/>
+<line x1="364" x2="656" y1="88.3" y2="88.3" stroke="#e3e3e3"/>
+<path d="M377.5,246 V115.4 Q377.5,112.4 380.5,112.4 H396.5 Q399.5,112.4 399.5,115.4 V246 Z" fill="#f47230"/>
+<path d="M401.5,246 V114.7 Q401.5,111.7 404.5,111.7 H420.5 Q423.5,111.7 423.5,114.7 V246 Z" fill="#257de0"/>
+<text x="388.5" y="107.4" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#191919" text-anchor="middle">2,541</text>
+<text x="400.5" y="264.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#191919" text-anchor="middle">explicit</text>
+<path d="M450.5,246 V90.2 Q450.5,87.2 453.5,87.2 H469.5 Q472.5,87.2 472.5,90.2 V246 Z" fill="#f47230"/>
+<path d="M474.5,246 V114.4 Q474.5,111.4 477.5,111.4 H493.5 Q496.5,111.4 496.5,114.4 V246 Z" fill="#257de0"/>
+<text x="461.5" y="82.2" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#191919" text-anchor="middle">3,020</text>
+<text x="473.5" y="264.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#191919" text-anchor="middle">um</text>
+<path d="M523.5,246 V106.2 Q523.5,103.2 526.5,103.2 H542.5 Q545.5,103.2 545.5,106.2 V246 Z" fill="#f47230"/>
+<path d="M547.5,246 V114.3 Q547.5,111.3 550.5,111.3 H566.5 Q569.5,111.3 569.5,114.3 V246 Z" fill="#257de0"/>
+<text x="534.5" y="98.2" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#191919" text-anchor="middle">2,716</text>
+<text x="546.5" y="264.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#191919" text-anchor="middle">um_advise</text>
+<path d="M596.5,246 V114.6 Q596.5,111.6 599.5,111.6 H615.5 Q618.5,111.6 618.5,114.6 V246 Z" fill="#f47230"/>
+<path d="M620.5,246 V114.7 Q620.5,111.7 623.5,111.7 H639.5 Q642.5,111.7 642.5,114.7 V246 Z" fill="#257de0"/>
+<text x="607.5" y="106.6" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#191919" text-anchor="middle">2,556</text>
+<text x="619.5" y="264.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#191919" text-anchor="middle">um_prefetch</text>
+</svg>
