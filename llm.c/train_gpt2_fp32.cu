@@ -66,6 +66,7 @@ static cublasComputeType_t cublas_compute_type;
 cublasHandle_t cublas_handle;
 
 namespace cg = cooperative_groups;
+#include "llmc/fp32_forward.cuh"
 
 // ----------------------------------------------------------------------------
 // all the kernels
@@ -714,13 +715,33 @@ void encoder_backward(float* dwte, float* dwpe,
     cudaCheck(cudaGetLastError());
 }
 
+static void launch_ln(int mode, float* out, float* mean, float* rstd,
+                      const float* inp, const float* weight, const float* bias, int N, int C) {
+    if ((mode & fp32_forward::LN) && C == 768 &&
+        !(((uintptr_t)out | (uintptr_t)inp | (uintptr_t)weight | (uintptr_t)bias) & 15)) {
+        fp32_forward::layernorm_cached<<<CEIL_DIV(N, 4), 128>>>(
+            (float4*)out, mean, rstd, (const float4*)inp,
+            (const float4*)weight, (const float4*)bias, N);
+    } else {
+        layernorm_forward_kernel3<<<CEIL_DIV(N, 16), 512>>>(out, mean, rstd, inp, weight, bias, N, C);
+    }
+}
+
+static void launch_sm(int mode, float* att, float scale, const float* preatt, int heads, int T) {
+    const int rows = heads * T, grid = CEIL_DIV(rows, 8);
+    if ((mode & fp32_forward::SM) && T == 1024) {
+        fp32_forward::causal_softmax_cached<1024><<<grid, 256>>>(att, scale, preatt, rows);
+    } else if ((mode & fp32_forward::SM) && T == 64) {
+        fp32_forward::causal_softmax_cached<64><<<grid, 256>>>(att, scale, preatt, rows);
+    } else {
+        softmax_forward_kernel5<<<grid, 256>>>(att, scale, preatt, heads, T);
+    }
+}
+
 void layernorm_forward(float* out, float* mean, float* rstd,
                        float* inp, float* weight, float* bias,
                        int B, int T, int C) {
-    const int block_size = 512;
-    const int N = B * T;
-    const int grid_size = CEIL_DIV(N * 32, block_size);
-    layernorm_forward_kernel3<<<grid_size, block_size>>>(out, mean, rstd, inp, weight, bias, N, C);
+    launch_ln(fp32_forward::mode(), out, mean, rstd, inp, weight, bias, B*T, C);
     cudaCheck(cudaGetLastError());
 }
 
@@ -744,7 +765,6 @@ void attention_forward(float* out, float* qkvr, float* att,
     // Note: `inp` is not needed for backward pass, so we re-use it as a scratch buffer.
     // Its contents will be overwritten by this function.
     const int block_size = 256;
-    const int softmax_block_size = 256;
 
     // inp is (B, T, 3C) QKV
     // preatt, att are (B, NH, T, T)
@@ -769,8 +789,7 @@ void attention_forward(float* out, float* qkvr, float* att,
 
     // multiply all elements of preatt elementwise by scale
     float scale = 1.0 / sqrtf(HS);
-    int grid_size = CEIL_DIV(B * NH * T * 32, softmax_block_size);
-    softmax_forward_kernel5<<<grid_size, softmax_block_size>>>(att, scale, preatt, B * NH, T);
+    launch_sm(fp32_forward::mode(), att, scale, preatt, B*NH, T);
     cudaCheck(cudaGetLastError());
 
     // new approach: first cuBLAS another batched matmul
@@ -1215,6 +1234,10 @@ void gpt2_forward(GPT2 *model, int* inputs, int* targets, int B, int T) {
         }
         model->num_activations = num_activations;
         model->acts_memory = malloc_and_point_activations(&model->acts, model->act_sizes);
+        // Both causal kernels write only the lower triangle. The following
+        // dense cuBLAS operation also reads the upper triangle.
+        cudaCheck(cudaMemset(model->acts.att, 0,
+            (size_t)model->config.num_layers * B * model->config.num_heads * T * T * sizeof(float)));
         printf("allocated %zu MiB for activations\n", (num_activations * sizeof(float)) >> 20); // >> 20 is /(1024*1024)
         // also create memory for caching inputs and targets
         model->inputs = (int*)mem_alloc_input_buffer(B * T * sizeof(int));

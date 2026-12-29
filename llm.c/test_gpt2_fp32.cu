@@ -113,7 +113,7 @@ int main(int argc, char *argv[]) {
             }
             float diff = fabsf(expected_logits[bt*V + v] - logits_cpu[i]);
             max_diff = fmaxf(max_diff, diff);
-            if (diff >= 1e-2f) {
+            if (!isfinite(diff) || diff >= 1e-2f) {
                 printf("MISMATCH AT INDEX %d,%d: ", bt, v);
                 printf("%f %f\n", expected_logits[bt*V + v], logits_cpu[i]);
                 logits_ok = 0;
@@ -142,7 +142,7 @@ int main(int argc, char *argv[]) {
             free(logits_cpu);
 
             // compare the achieved loss
-            if (fabsf(model.mean_loss - *expected_loss) >= 1e-2) {
+            if (!isfinite(model.mean_loss) || fabsf(model.mean_loss - *expected_loss) >= 1e-2) {
                 printf("LOSS MISMATCH: %f %f\n", model.mean_loss, *expected_loss);
                 allok = 0;
             } else {
@@ -184,8 +184,8 @@ int main(int argc, char *argv[]) {
             // check_tensor(calculated_grads.wpe, expected_grads.wpe, maxT * C, "wpe");
 
             // compare the gradients ona the parameters all at once
-            cudaMemcpy(calculated_grads_memory, model.grads_memory, model.num_parameters * sizeof(float), cudaMemcpyDeviceToHost);
-            check_tensor(calculated_grads_memory, expected_grads_memory, model.num_parameters, "grads");
+            cudaCheck(cudaMemcpy(calculated_grads_memory, model.grads_memory, model.num_parameters * sizeof(float), cudaMemcpyDeviceToHost));
+            allok &= check_tensor(calculated_grads_memory, expected_grads_memory, model.num_parameters, "grads");
         }
 
         gpt2_update(&model, 1e-4f, 0.9f, 0.999f, 1e-8f, 0.01f, step+1);
@@ -211,7 +211,7 @@ int main(int argc, char *argv[]) {
 
     // compare
     for (int i = 0; i < 10; i++) {
-        if (fabsf(losses[i] - expected_losses[i]) >= 1e-2) {
+        if (!isfinite(losses[i]) || fabsf(losses[i] - expected_losses[i]) >= 1e-2) {
             printf("LOSS MISMATCH AT STEP %d: %f %f\n", i, losses[i], expected_losses[i]);
             allok = 0;
         } else {
@@ -232,5 +232,5 @@ int main(int argc, char *argv[]) {
     gpt2_free(&model);
     cublasCheck(cublasDestroy(cublas_handle));
 
-    return 0;
+    return allok ? EXIT_SUCCESS : EXIT_FAILURE;
 }
