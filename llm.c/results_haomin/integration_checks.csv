@@ -1,0 +1,9 @@
+MEM_MODE,LT_WORKSPACE_MB,loss9,gradients,overall
+explicit,0,0.376510,PASS,PASS
+explicit,32,0.376511,PASS,PASS
+um,0,0.376510,PASS,PASS
+um,32,0.376511,PASS,PASS
+um_advise,0,0.376510,PASS,PASS
+um_advise,32,0.376510,PASS,PASS
+um_prefetch,0,0.376511,PASS,PASS
+um_prefetch,32,0.376510,PASS,PASS

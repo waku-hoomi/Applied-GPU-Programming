@@ -156,7 +156,7 @@ def main():
         order_check(out, args.integration)
     elif args.action == "nsys":
         for label in labels:
-            if label not in ("ln", "sm", "orig"):
+            if label not in ("ln", "sm"):
                 profile(out, label, args.integration)
     else:
         test = args.action == "check"
